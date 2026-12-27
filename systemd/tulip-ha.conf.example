@@ -1,0 +1,6 @@
+# Copy privately to /etc/tulip-ha.conf; edit values before using.
+# Use the actual path from ls -l /dev/serial/by-id/. Do not use this placeholder.
+SONOFF_BY_ID=/dev/serial/by-id/REPLACE_WITH_YOUR_ADAPTER
+HA_CONTAINER=homeassistant-zigbee
+# Set only if an older container with the same /config remains on disk.
+ORIGINAL_CONTAINER=homeassistant

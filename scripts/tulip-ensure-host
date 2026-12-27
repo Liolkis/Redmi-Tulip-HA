@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+role=/sys/class/usb_role/a800000.usb-role-switch/role
+[ "$(uname -r)" = 7.2.15-sdm660-tulip-otg1 ] || exit 78
+[ "$(tr -d '\000' </sys/firmware/devicetree/base/soc@0/spmi@800f000/pmic@0/usb-vbus-regulator@1100/status)" = disabled ] || exit 78
+[ "$(tr -d '\000' </sys/firmware/devicetree/base/tulip-usb-vbus-test/status)" = disabled ] || exit 78
+[ ! -e /sys/bus/platform/devices/tulip-usb-vbus-test/state ] || exit 78
+for i in $(seq 1 20); do [ -w "$role" ] && break; sleep 1; done
+[ -w "$role" ]
+if [ "$(cat "$role")" != host ]; then echo host > "$role"; fi
+for i in $(seq 1 20); do [ "$(cat "$role")" = host ] && { echo HOST_READY_VBUS_DISABLED; exit 0; }; sleep 1; done
+exit 1

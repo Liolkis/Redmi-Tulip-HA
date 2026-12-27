@@ -1,0 +1,16 @@
+[Unit]
+Description=Start existing Home Assistant Zigbee container after coordinator
+Requires=docker.service tulip-usb-host.service
+After=docker.service tulip-usb-host.service
+StartLimitIntervalSec=0
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/tulip-ha.conf
+ExecStart=/usr/local/sbin/tulip-start-ha-zigbee
+RemainAfterExit=yes
+TimeoutStartSec=100
+Restart=on-failure
+RestartSec=10
+RestartPreventExitStatus=78
+[Install]
+WantedBy=multi-user.target

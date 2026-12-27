@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.patch -whitespace
+licenses/Linux-syscall-note.txt -whitespace
+scripts/* text eol=lf
+*.service text eol=lf

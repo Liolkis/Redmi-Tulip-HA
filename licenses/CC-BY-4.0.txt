@@ -1,0 +1,4 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+Full license: https://creativecommons.org/licenses/by/4.0/legalcode
+Attribution: Redmi Tulip HA project contributors; link to the project and license, and indicate changes.

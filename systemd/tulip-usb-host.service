@@ -1,0 +1,11 @@
+[Unit]
+Description=Tulip USB host data role (VBUS source disabled)
+After=systemd-udevd.service
+Before=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tulip-ensure-host
+RemainAfterExit=yes
+TimeoutStartSec=50
+[Install]
+WantedBy=multi-user.target

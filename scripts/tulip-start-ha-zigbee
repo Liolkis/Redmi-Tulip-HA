@@ -1,0 +1,25 @@
+#!/bin/sh
+# Public parameterized adaptation; test on your own verified installation.
+set -eu
+/usr/local/sbin/tulip-ensure-host
+: "${SONOFF_BY_ID:?Set the actual device in /etc/tulip-ha.conf}"
+: "${HA_CONTAINER:?Set the actual precreated container name}"
+case "$SONOFF_BY_ID" in
+  /dev/serial/by-id/*) ;;
+  *) echo INVALID_SERIAL_PATH >&2; exit 78 ;;
+esac
+for i in $(seq 1 40); do [ -c "$SONOFF_BY_ID" ] && break; sleep 1; done
+[ -c "$SONOFF_BY_ID" ] || { echo SONOFF_NOT_READY; exit 1; }
+# Optional previous container; it must not be running against the same /config.
+if [ -n "${ORIGINAL_CONTAINER:-}" ]; then
+  [ "$ORIGINAL_CONTAINER" != "$HA_CONTAINER" ] || exit 78
+  [ "$(docker inspect -f '{{.State.Running}}' "$ORIGINAL_CONTAINER")" = false ] || {
+    echo ORIGINAL_RUNNING_ABORT; exit 78;
+  }
+fi
+[ "$(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$HA_CONTAINER")" = no ] || {
+  echo CONTAINER_RESTART_POLICY_MISMATCH; exit 78;
+}
+[ "$(docker inspect -f '{{.State.Running}}' "$HA_CONTAINER")" = true ] || docker start "$HA_CONTAINER"
+docker exec "$HA_CONTAINER" test -c /dev/ttyUSB0
+echo HA_ZIGBEE_READY

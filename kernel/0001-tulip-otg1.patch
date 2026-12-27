@@ -1,0 +1,143 @@
+--- a/drivers/regulator/qcom_usb_vbus-regulator.c
++++ b/drivers/regulator/qcom_usb_vbus-regulator.c
+@@ -12,6 +12,7 @@
+ #include <linux/regulator/driver.h>
+ #include <linux/regulator/of_regulator.h>
+ #include <linux/regmap.h>
++#include <linux/slab.h>
+ 
+ #define CMD_OTG				0x40
+ #define OTG_EN				BIT(0)
+@@ -24,6 +25,11 @@
+ 	500000, 1000000, 1500000, 2000000, 2500000, 3000000,
+ };
+ 
++/* PMI8998/PM660 current limits, backported from David Heidelberg v3 03/12. */
++static const unsigned int pmi8998_curr_table[] = {
++	250000, 500000, 750000, 1000000, 1250000, 1500000, 1750000, 2000000,
++};
++
+ static const struct regulator_ops qcom_usb_vbus_reg_ops = {
+ 	.enable = regulator_enable_regmap,
+ 	.disable = regulator_disable_regmap,
+@@ -32,7 +38,7 @@
+ 	.set_current_limit = regulator_set_current_limit_regmap,
+ };
+ 
+-static struct regulator_desc qcom_usb_vbus_rdesc = {
++static const struct regulator_desc qcom_usb_vbus_rdesc = {
+ 	.name = "usb_vbus",
+ 	.ops = &qcom_usb_vbus_reg_ops,
+ 	.owner = THIS_MODULE,
+@@ -47,6 +53,7 @@
+ 	struct regulator_dev *rdev;
+ 	struct regmap *regmap;
+ 	struct regulator_config config = { };
++	struct regulator_desc *desc;
+ 	struct regulator_init_data *init_data;
+ 	int ret;
+ 	u32 base;
+@@ -63,21 +70,27 @@
+ 		return -ENOENT;
+ 	}
+ 
+-	init_data = of_get_regulator_init_data(dev, dev->of_node,
+-					       &qcom_usb_vbus_rdesc);
++	desc = devm_kmemdup(dev, &qcom_usb_vbus_rdesc, sizeof(*desc), GFP_KERNEL);
++	if (!desc)
++		return -ENOMEM;
++	if (of_device_is_compatible(dev->of_node, "qcom,pmi8998-vbus-reg")) {
++		desc->curr_table = pmi8998_curr_table;
++		desc->n_current_limits = ARRAY_SIZE(pmi8998_curr_table);
++	}
++	init_data = of_get_regulator_init_data(dev, dev->of_node, desc);
+ 	if (!init_data)
+ 		return -ENOMEM;
+ 
+-	qcom_usb_vbus_rdesc.enable_reg = base + CMD_OTG;
+-	qcom_usb_vbus_rdesc.enable_mask = OTG_EN;
+-	qcom_usb_vbus_rdesc.csel_reg = base + OTG_CURRENT_LIMIT_CFG;
+-	qcom_usb_vbus_rdesc.csel_mask = OTG_CURRENT_LIMIT_MASK;
++	desc->enable_reg = base + CMD_OTG;
++	desc->enable_mask = OTG_EN;
++	desc->csel_reg = base + OTG_CURRENT_LIMIT_CFG;
++	desc->csel_mask = OTG_CURRENT_LIMIT_MASK;
+ 	config.dev = dev;
+ 	config.init_data = init_data;
+ 	config.of_node = dev->of_node;
+ 	config.regmap = regmap;
+ 
+-	rdev = devm_regulator_register(dev, &qcom_usb_vbus_rdesc, &config);
++	rdev = devm_regulator_register(dev, desc, &config);
+ 	if (IS_ERR(rdev)) {
+ 		ret = PTR_ERR(rdev);
+ 		dev_err(dev, "not able to register vbus reg %d\n", ret);
+@@ -92,6 +105,7 @@
+ 
+ static const struct of_device_id qcom_usb_vbus_regulator_match[] = {
+ 	{ .compatible = "qcom,pm8150b-vbus-reg" },
++	{ .compatible = "qcom,pmi8998-vbus-reg" },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, qcom_usb_vbus_regulator_match);
+@@ -107,4 +121,4 @@
+ module_platform_driver(qcom_usb_vbus_regulator_driver);
+ 
+ MODULE_DESCRIPTION("Qualcomm USB vbus regulator driver");
+-MODULE_LICENSE("GPL v2");
++MODULE_LICENSE("GPL");
+--- a/drivers/power/supply/qcom_smbx.c
++++ b/drivers/power/supply/qcom_smbx.c
+@@ -897,8 +897,6 @@
+ 	{ .addr = TYPE_C_CFG,
+ 	  .mask = FACTORY_MODE_DETECTION_EN_BIT | VCONN_OC_CFG_BIT,
+ 	  .val = 0 },
+-	/* Configure VBUS for software control */
+-	{ .addr = OTG_CFG, .mask = OTG_EN_SRC_CFG_BIT, .val = 0 },
+ 	/*
+ 	 * Use VBAT to determine the recharge threshold when battery is full
+ 	 * rather than the state of charge.
+--- a/arch/arm64/boot/dts/qcom/pm660.dtsi
++++ b/arch/arm64/boot/dts/qcom/pm660.dtsi
+@@ -96,6 +96,12 @@
+ 			status = "disabled";
+ 		};
+ 
++		pm660_vbus: usb-vbus-regulator@1100 {
++			compatible = "qcom,pm660-vbus-reg", "qcom,pmi8998-vbus-reg";
++			reg = <0x1100>;
++			status = "disabled";
++		};
++
+ 		pm660_temp: temp-alarm@2400 {
+ 			compatible = "qcom,spmi-temp-alarm";
+ 			reg = <0x2400>;
+--- a/arch/arm64/boot/dts/qcom/sdm636-xiaomi-tulip.dts
++++ b/arch/arm64/boot/dts/qcom/sdm636-xiaomi-tulip.dts
+@@ -879,7 +879,25 @@
+ 	maximum-speed = "high-speed";
+ 	phys = <&qusb2phy0>;
+ 	phy-names = "usb2-phy";
+-	dr_mode = "peripheral";
++	dr_mode = "otg";
++	usb-role-switch;
++	role-switch-default-mode = "peripheral";
++};
++
++/* Temporary diagnostic output; no always-on or boot-on. */
++&pm660_vbus {
++	regulator-name = "tulip-usb-vbus";
++	regulator-min-microamp = <500000>;
++	regulator-max-microamp = <500000>;
++	status = "disabled";
++};
++
++/ {
++	tulip-usb-vbus-test {
++		status = "disabled";
++		compatible = "regulator-output";
++		vout-supply = <&pm660_vbus>;
++	};
+ };
+ 
+ &venus {
