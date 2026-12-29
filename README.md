@@ -25,7 +25,7 @@ You can stop after phase 3. The advanced USB arrangement is not required for a u
 - Xiaomi Redmi Note 6 Pro, Snapdragon 636, ARM64, 4 GB RAM / 64 GB eMMC.
 - Nura systemd edge, console only; base kernel 7.2.15-sdm660; custom release `7.2.15-sdm660-tulip-otg1`.
 - Home Assistant Container 2026.12.3, Docker with host networking, no privileged container; ZHA + Sonoff Zigbee 3.0 USB Dongle Plus (CC2652, CP210x).
-- A separately powered 5 V USB experiment used a Schottky diode and a sink-only device tree. **This is experimental electronics, not a certified circuit or an electrical guarantee.** The USB connector remains a common power rail.
+- The initial 5 V USB experiment used an SR240 Schottky diode and a sink-only device tree. On 2026-12-28 the reference owner removed that added diode and observed improved charging. The kernel remained unchanged. **This is an experimental observation, not a recommendation to remove reverse-current protection or an electrical guarantee.** The shared VBUS rail, boot-stage behavior and reverse-current risk remain important. See [the updated power notes](docs/kernel-and-power.md#2026-12-28-update-reference-cable-without-sr240).
 - The observed system started automatically after a reboot and regained control of two paired lamps after three short power/radio/network interruption tests. One observed run reached about 20.5 hours with 100% indicated battery and about 30°C. These are limited test results, not long-term battery health or energy guarantees. See [validation](docs/validation.md).
 
 ## What is and is not included

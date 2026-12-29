@@ -76,7 +76,7 @@ Before enabling host role, independently verify both statuses and the missing te
 
 ## 2. External power: reference topology, NOT a build-ready certified design
 
-The reference experiment used a regulated nominal 5 V source, a series SR240 Schottky diode in the charger's positive branch (anode to source, marked cathode to shared load), shared ground, D+/D- only between phone and Sonoff. Charger data lines were disconnected and individually insulated. The source diode protects against reverse current into the charger, **not** against two sources fighting on the phone/dongle rail.
+The **initial reference experiment (before 2026-12-28)** used a regulated nominal 5 V source, a series SR240 Schottky diode in the charger's positive branch (anode to source, marked cathode to shared load), shared ground, D+/D- only between phone and Sonoff. Charger data lines were disconnected and individually insulated. The source diode protects against reverse current into the charger, **not** against two sources fighting on the phone/dongle rail.
 
 ```text
              single regulated 5 V supply
@@ -92,11 +92,31 @@ The reference experiment used a regulated nominal 5 V source, a series SR240 Sch
 
 This is a conceptual topology, not a pinout or wiring instruction. A qualified operator must identify connectors/pins from their own hardware (orientation matters), verify polarity, insulation, shorts, a suitable current limit/fuse and hardware isolation/reverse-current behavior, and use a regulated source under known loads. Never use an elevated QC/PD or arbitrary boost voltage to compensate for diode drop; do not bypass the diode, charger protection or AICL; do not cut/replace the lithium battery. Do not attach an external power source to a phone sourcing VBUS. Never attach the PC while the shared Y power is active. When any part is uncertain, use the conventional charger-only configuration or purpose-designed alternative instead.
 
-The prototype exhibited significant voltage drop (~4.62 V at the meter with the phone, ~4.53 V reported by the phone). The PM660 charger reduced input current to roughly 0.2–0.3 A through AICL; this limits power margin and is not a recommendation to force current higher. It was able to charge with Sonoff + HA under observed light load, but reliable long-term power margin and safe fault isolation are not established. The exact manufacturer characteristics should be independently verified ([SR240 datasheet family](https://www.hygroup.com.tw/upfiles/ADUpload/all_/SR220%20THRU%20SR2100%28DO-15%29.pdf), [Sonoff hardware specification](https://dongle.sonoff.tech/guide/zbdongle-p/hardware_specification-2/)).
+The original diode-equipped prototype exhibited significant voltage drop (~4.62 V at the meter with the phone, ~4.53 V reported by the phone). The PM660 charger reduced input current to roughly 0.2–0.3 A through AICL; this limits power margin and is not a recommendation to force current higher. It was able to charge with Sonoff + HA under observed light load, but reliable long-term power margin and safe fault isolation are not established. The exact manufacturer characteristics should be independently verified ([SR240 datasheet family](https://www.hygroup.com.tw/upfiles/ADUpload/all_/SR220%20THRU%20SR2100%28DO-15%29.pdf), [Sonoff hardware specification](https://dongle.sonoff.tech/guide/zbdongle-p/hardware_specification-2/)).
 
 Before any combined operation, verify with an isolated, separate load and a suitable power meter, without the phone attached. Use proper guarded measurement leads; do not probe arbitrary USB pins live. Check unloaded and loaded voltage, maximum expected load, polarity and temperature. A lamp alone is not a quantitative load test. Observe VBUS with no external supply during boot and host mode; a regular multimeter may miss a transient. A qualified electrical review is required to establish safety beyond the observed conditions. If the protection cannot be verified, do not connect the custom power circuit.
 
 After individually verified hardware and software tests, supervised operation should confirm both data communication and adequate charging with the actual expected load. Watch for unusual heat, odour, battery swelling, excessive voltage or instability; disconnect if observed. Do not leave an experimental assembly or old battery unattended based on this guide.
+
+### 2026-12-28 update: reference cable without SR240
+
+The owner removed the added series SR240 diode from the reference Y cable on 2026-12-28, following a negative battery-energy balance with the charger still connected. The modified **sink-only Linux kernel was unchanged**. This describes an observed single-device experiment, not an instruction to bypass protection.
+
+The current reference cable uses one original nominal 5 V Xiaomi charger and a common VBUS/GND rail shared by the phone and Sonoff. The USB data pair remains between phone and dongle; the charger data lines remain disconnected. Unlike the preceding diagram, the positive charger branch no longer includes the series SR240. That change removes the independent diode-based block against reverse current into the charger. The diode did not itself isolate the phone from the dongle.
+
+Measured/observed before and after (different measurement points and operating states):
+
+| Condition | USB input / battery outcome |
+| --- | --- |
+| With SR240, morning incident | PM660 input limit ~150 mA; battery fell from 97% to 69% despite charger detected |
+| Separate DC-DC source, old Y path | 4.97 V before the cable, 4.51–4.52 V after the diode/cable path; ~0.45 V total path loss, not an isolated diode Vf measurement |
+| After removing SR240, meter at Y output | 5.10 V unloaded, 4.84 V with phone attached |
+| After removal, phone + Sonoff + HA | PM660 ~4.67 V, ~483 mA input, ~500 mA limit; battery +329 mA at 88%, ~28°C |
+| Later at full indicated capacity | Transition from Charging at 100% to Full, ~+1.953 mA indicated battery current (near zero), ~29°C; HA reachable and Sonoff detected |
+
+A subsequent observed charger interruption on 2026-12-29 removed external power and the USB dongle together; the phone remained running on its battery, HA remained reachable and both power and the dongle were subsequently detected. These observations establish improved charging in the observed conditions, but not the sole cause, automatic resumption after an extended Full state, or safe/continuous long-term operation. At Full, the PM660 driver may return zero for unsampled input voltage/current even while ONLINE=1; do not interpret those numbers as a physical measurement.
+
+**Important:** software VBUS suppression applies to the tested running kernel, not necessarily bootloader/firmware, early boot, fallback images, crashes or faults. Transient VBUS sourcing and reverse-current behavior have not been independently measured. Do not copy the diode-free configuration as a certified design, leave experimental wiring unattended, increase supply voltage, force current, disable AICL, or perform a reboot with the experimental cable attached. Qualified electrical review and a verified hardware isolation solution are required before combined operation; default to ordinary charger-only operation if uncertain. No claim is made that the charger or phone has independently verified reverse-current protection.
 
 ## 3. Upgrade risk
 
